@@ -202,7 +202,7 @@ html, body {
   bottom: 3px;
   background: white;
   border-radius: 50%;
-  transition: 0.25s;
+  transition: transform 0.25s ease, background 0.25s ease;
 }
 
 .switch input:checked + .slider {
@@ -267,6 +267,13 @@ html, body {
   border-radius: 14px;
   background: #f6fbf6;
   border: 1px solid #d9e6da;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.input-box:focus-within {
+  border-color: #2e7d32;
+  box-shadow: 0 0 0 4px rgba(46, 125, 50, 0.12);
+  transform: translateY(-1px);
 }
 
 .input-box svg {
@@ -331,12 +338,19 @@ html, body {
   color: #fff;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.3s;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
-.login-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 22px rgba(46, 125, 50, 0.2);
+.login-btn:hover:not(:disabled),
+.social-buttons button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(46, 125, 50, 0.16);
+}
+
+.login-btn:disabled,
+.social-buttons button:disabled {
+  opacity: 0.75;
+  cursor: wait;
 }
 
 .divider {
@@ -362,10 +376,10 @@ html, body {
   background: #fff;
   color: #111827;
   cursor: pointer;
-  transition: 0.2s;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.social-buttons button:hover {
+.social-buttons button:hover:not(:disabled) {
   background: #f4fff4;
 }
 
@@ -379,6 +393,120 @@ html, body {
   color: #2e7d32;
   font-weight: 700;
   cursor: pointer;
+}
+
+.login-page.dark {
+  background:
+    radial-gradient(circle at top left, rgba(34, 197, 94, 0.18), transparent 28%),
+    linear-gradient(135deg, #020617, #111827);
+}
+
+.login-page.dark .login-container {
+  background: #0f172a;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.login-page.dark .right-panel {
+  background: #020617;
+}
+
+.login-page.dark .login-box {
+  background: rgba(15, 23, 42, 0.95);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+}
+
+.login-page.dark .login-box h1,
+.login-page.dark .login-box label,
+.login-page.dark .subtitle,
+.login-page.dark .remember label,
+.login-page.dark .signup,
+.login-page.dark .password-head label,
+.login-page.dark .divider,
+.login-page.dark .description,
+.login-page.dark .quote,
+.login-page.dark .feature span,
+.login-page.dark .logo p {
+  color: #f8fafc;
+}
+
+.login-page.dark .input-box {
+  background: #111827;
+  border-color: #334155;
+}
+
+.login-page.dark .input-box input {
+  color: #f9fafb;
+}
+
+.login-page.dark .input-box svg,
+.login-page.dark .eye,
+.login-page.dark .theme-toggle svg {
+  color: #86efac;
+}
+
+.login-page.dark .social-buttons button {
+  background: #111827;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+.login-page.dark .social-buttons button:hover {
+  background: #1f2937;
+}
+
+.login-page.dark .login-btn {
+  box-shadow: 0 10px 22px rgba(34, 197, 94, 0.18);
+}
+
+.login-page.dark .text-link {
+  color: #86efac;
+}
+
+.toast {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  animation: fadeIn 0.25s ease;
+}
+
+.toast.error {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.toast.success {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (max-width: 960px) {

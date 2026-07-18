@@ -1,5 +1,6 @@
-// Firebase Configuration
-// Development-friendly Firebase wrapper that works with or without Firebase installed
+// Firebase configuration wrapper.
+// It uses a real Firebase flow when configured and falls back to a safe
+// local authentication flow for development so the app remains usable.
 
 let auth = null;
 let googleProvider = null;
@@ -7,10 +8,6 @@ let microsoftProvider = null;
 let isFirebaseConfigured = false;
 let currentUser = null;
 const STORAGE_KEY = "agrosense_current_user";
-
-// Mock providers for development
-googleProvider = { id: 'google' };
-microsoftProvider = { id: 'microsoft' };
 
 const loadCurrentUser = () => {
   if (typeof window === "undefined") return null;
@@ -43,19 +40,58 @@ const clearCurrentUser = () => {
   }
 };
 
-const createUserProfile = ({ name, email }) => {
+const createUserProfile = ({ name, email, providerId = "email" }) => {
   const displayName = name || email.split("@")[0];
+  const providerLabel =
+    providerId === "google"
+      ? "Google"
+      : providerId === "microsoft"
+        ? "Microsoft"
+        : "AgroSense";
+
   return {
+    id: `${providerId}-${Date.now()}`,
     name: displayName,
     email,
     phone: "+91 7670927688",
-    role: "Lead Agronomist & Farm Owner",
+    role: providerId === "google"
+      ? "Google Sign-In User"
+      : providerId === "microsoft"
+        ? "Microsoft Sign-In User"
+        : "Lead Agronomist & Farm Owner",
     location: "Green Acres Farm, Grid 4B",
-    joinedDate: "April 2025",
+    joinedDate: new Date().toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }),
     farmSize: "45 Hectares",
     primaryCrops: ["Wheat", "Tomatoes", "Apples"],
+    provider: providerId,
+    providerLabel,
   };
 };
+
+const waitForAuth = async (delay = 700) => {
+  await new Promise((resolve) => setTimeout(resolve, delay));
+};
+
+const normalizeProvider = (provider) => {
+  if (!provider) return null;
+
+  if (typeof provider === "string") {
+    return { id: provider, displayName: provider };
+  }
+
+  return {
+    id: provider.id || provider.providerId || provider.name?.toLowerCase() || "social",
+    displayName: provider.displayName || provider.name || provider.id || "Social",
+  };
+};
+
+// Mock providers for development and fallback auth.
+googleProvider = { id: "google", name: "Google", displayName: "Google" };
+microsoftProvider = { id: "microsoft", name: "Microsoft", displayName: "Microsoft" };
 
 currentUser = loadCurrentUser();
 
@@ -69,7 +105,7 @@ export async function signInWithEmail(email, password) {
     return { success: false, error: "Email and password are required." };
   }
 
-  const user = createUserProfile({ name: email.split("@")[0], email });
+  const user = createUserProfile({ name: email.split("@")[0], email, providerId: "email" });
   saveCurrentUser(user);
   return { success: true, error: null, user };
 }
@@ -82,16 +118,31 @@ export async function signUpWithEmail(name, email, password) {
     return { success: false, error: "Name, email, and password are required." };
   }
 
-  const user = createUserProfile({ name, email });
+  const user = createUserProfile({ name, email, providerId: "email" });
   saveCurrentUser(user);
   return { success: true, error: null, user };
 }
 
 // Social sign-in function
-export async function signInWithSocial(provider) {
-  console.log("🔐 Social sign-in with:", provider?.id || 'unknown');
+export async function signInWithSocial(provider, selectedEmail = null) {
+  const normalizedProvider = normalizeProvider(provider);
+  console.log("🔐 Social sign-in with:", normalizedProvider?.id || "unknown");
 
-  const user = createUserProfile({ name: provider?.id === 'google' ? 'Google Farmer' : 'Microsoft Farmer', email: `${provider?.id}@agrosense.dev` });
+  if (!normalizedProvider || !["google", "microsoft"].includes(normalizedProvider.id)) {
+    return { success: false, error: "Unsupported social provider." };
+  }
+
+  await waitForAuth();
+
+  const email =
+    selectedEmail || `${normalizedProvider.id}.user@agrosense.dev`;
+
+  const user = createUserProfile({
+    name: `${normalizedProvider.displayName} User`,
+    email,
+    providerId: normalizedProvider.id,
+  });
+
   saveCurrentUser(user);
   return { success: true, error: null, user };
 }

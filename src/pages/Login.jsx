@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   signInWithEmail,
@@ -35,11 +35,25 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingProvider, setLoadingProvider] = useState("");
+
+  useEffect(() => {
+    if (!error && !successMessage) return;
+
+    const timer = window.setTimeout(() => {
+      setError("");
+      setSuccessMessage("");
+    }, 3200);
+
+    return () => window.clearTimeout(timer);
+  }, [error, successMessage]);
 
   const handleSignin = async (event) => {
     event.preventDefault();
     setError("");
+    setSuccessMessage("");
 
     if (!email || !password) {
       setError("Email and password are required.");
@@ -47,30 +61,73 @@ const Login = () => {
     }
 
     setLoading(true);
-    const result = await signInWithEmail(email, password);
-    setLoading(false);
+    setLoadingProvider("email");
+    try {
+      const result = await signInWithEmail(email, password);
+      if (result.success) {
+        setSuccessMessage("Signed in successfully. Redirecting...");
+        window.setTimeout(() => navigate("/dashboard", { replace: true }), 400);
+        return;
+      }
 
-    if (result.success) {
-      navigate("/dashboard", { replace: true });
-      return;
+      setError(result.error || "Unable to sign in. Please try again.");
+    } finally {
+      setLoading(false);
+      setLoadingProvider("");
     }
-
-    setError(result.error || "Unable to sign in. Please try again.");
   };
 
   const handleSocialLogin = async (provider) => {
     setError("");
-    setLoading(true);
+    setSuccessMessage("");
 
-    const result = await signInWithSocial(provider);
-    setLoading(false);
+    const providerId = provider?.id || provider?.providerId || "social";
+    const options =
+      providerId === "google"
+        ? ["farmer@gmail.com", "agronomist@gmail.com", "admin@gmail.com"]
+        : ["farmer@outlook.com", "agronomist@outlook.com", "admin@live.com"];
 
-    if (result.success) {
-      navigate("/dashboard", { replace: true });
-      return;
+    let selectedEmail = null;
+    if (typeof window !== "undefined") {
+      const promptText = `Select a ${providerId === "google" ? "Google" : "Microsoft"} account to continue:\n1. ${options[0]}\n2. ${options[1]}\n3. ${options[2]}`;
+      const answer = window.prompt(promptText, options[0]);
+
+      if (!answer) {
+        setError("Please choose an account to continue.");
+        return;
+      }
+
+      const normalized = answer.trim().toLowerCase();
+      if (/^\d$/.test(normalized)) {
+        const optionIndex = Number(normalized) - 1;
+        selectedEmail = options[optionIndex] || null;
+      } else {
+        selectedEmail =
+          options.find((option) => option.toLowerCase() === normalized) || null;
+      }
+
+      if (!selectedEmail) {
+        setError("Please choose one of the available account options.");
+        return;
+      }
     }
 
-    setError(result.error || "Social sign-in failed.");
+    setLoading(true);
+    setLoadingProvider(provider?.id || provider?.providerId || "social");
+
+    try {
+      const result = await signInWithSocial(provider, selectedEmail);
+      if (result.success) {
+        setSuccessMessage(`Signed in with ${provider?.displayName || provider?.name || "social provider"}. Redirecting...`);
+        window.setTimeout(() => navigate("/dashboard", { replace: true }), 400);
+        return;
+      }
+
+      setError(result.error || "Social sign-in failed.");
+    } finally {
+      setLoading(false);
+      setLoadingProvider("");
+    }
   };
 
   return (
@@ -159,7 +216,8 @@ const Login = () => {
 
             <p className="subtitle">Sign in to continue to AgroSense</p>
 
-            {error && <div className="error-message">{error}</div>}
+            {error && <div className="toast error">{error}</div>}
+            {successMessage && <div className="toast success">{successMessage}</div>}
 
             <form onSubmit={handleSignin}>
               <label>Email Address</label>
@@ -208,8 +266,12 @@ const Login = () => {
               </div>
 
               <button className="login-btn" type="submit" disabled={loading}>
-                <FaSignInAlt />
-                {loading ? "Signing In..." : "Sign In"}
+                {loading && loadingProvider === "email" ? (
+                  <span className="spinner" aria-hidden="true" />
+                ) : (
+                  <FaSignInAlt />
+                )}
+                {loading && loadingProvider === "email" ? "Signing In..." : "Sign In"}
               </button>
             </form>
 
@@ -218,12 +280,28 @@ const Login = () => {
             </div>
 
             <div className="social-buttons">
-              <button type="button" onClick={() => handleSocialLogin(googleProvider)}>
-                <FaGoogle />
+              <button
+                type="button"
+                onClick={() => handleSocialLogin(googleProvider)}
+                disabled={loading}
+              >
+                {loading && loadingProvider === "google" ? (
+                  <span className="spinner" aria-hidden="true" />
+                ) : (
+                  <FaGoogle />
+                )}
                 Google
               </button>
-              <button type="button" onClick={() => handleSocialLogin(microsoftProvider)}>
-                <FaMicrosoft />
+              <button
+                type="button"
+                onClick={() => handleSocialLogin(microsoftProvider)}
+                disabled={loading}
+              >
+                {loading && loadingProvider === "microsoft" ? (
+                  <span className="spinner" aria-hidden="true" />
+                ) : (
+                  <FaMicrosoft />
+                )}
                 Microsoft
               </button>
             </div>
