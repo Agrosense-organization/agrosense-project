@@ -26,7 +26,7 @@ import {
   FaSun,
 } from "react-icons/fa";
 
-import "./login.css";
+import "./Login.css";
 
 const Login = () => {
   const navigate = useNavigate();
