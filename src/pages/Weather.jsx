@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
+import { getWeather, getWeatherForecast } from "../services/api";
 
 const getWeatherVisual = (condition) => {
   switch (condition) {
@@ -11,7 +12,10 @@ const getWeatherVisual = (condition) => {
     case "Cloudy":
       return { icon: "☁️", glow: "#b0bec5", bg: "linear-gradient(135deg, #e5e7eb 0%, #90a4ae 100%)", label: "Overcast" };
     case "Light Rain":
+    case "Scattered Showers":
       return { icon: "🌦️", glow: "#64b5f6", bg: "linear-gradient(135deg, #cfe8ff 0%, #4f83cc 100%)", label: "Light rain" };
+    case "Thunderstorms":
+      return { icon: "⛈️", glow: "#9fa8da", bg: "linear-gradient(135deg, #c5cae9 0%, #5c6bc0 100%)", label: "Stormy" };
     default:
       return { icon: "🌤️", glow: "#9ccc65", bg: "linear-gradient(135deg, #e8f5e9 0%, #66bb6a 100%)", label: "Stable" };
   }
@@ -20,64 +24,60 @@ const getWeatherVisual = (condition) => {
 function Weather() {
   const navigate = useNavigate();
 
-const [currentWeatherData, setCurrentWeatherData] = useState({
-  temp: 29,
-  condition: "Partly Cloudy",
-  humidity: 68,
-  wind: "14 km/h (NE)",
-  rainProb: 15,
-  soilMoisture: 42,
-  uvIndex: 5,
-});
- useEffect(() => {
-  const conditions = ["Sunny", "Partly Cloudy", "Cloudy", "Light Rain"];
+  const [currentWeatherData, setCurrentWeatherData] = useState({
+    temp: 0,
+    condition: "Loading...",
+    humidity: 0,
+    wind: "Loading...",
+    rainProb: 0,
+    soilMoisture: 0,
+    uvIndex: 0,
+    evapotranspiration: 4.2
+  });
 
-  const interval = setInterval(() => {
-    setCurrentWeatherData({
-      temp: Math.floor(Math.random() * 8) + 25,
-      condition: conditions[Math.floor(Math.random() * conditions.length)],
-      humidity: Math.floor(Math.random() * 21) + 60,
-      wind: `${Math.floor(Math.random() * 10) + 10} km/h (NE)`,
-      rainProb: Math.floor(Math.random() * 40),
-      soilMoisture: Math.floor(Math.random() * 21) + 35,
-      uvIndex: Math.floor(Math.random() * 6) + 3,
-    });
-  }, 5000);
+  const [forecastData, setForecastData] = useState([]);
 
-  return () => clearInterval(interval);
-}, []);
+  useEffect(() => {
+    const fetchWeather = async () => {
+      try {
+        const [current, forecast] = await Promise.all([
+          getWeather(),
+          getWeatherForecast()
+        ]);
+        setCurrentWeatherData(current);
+        setForecastData(forecast);
+      } catch (err) {
+        console.error("Failed to fetch weather data:", err);
+      }
+    };
 
-   const weatherVisual = getWeatherVisual(currentWeatherData.condition);
+    fetchWeather(); // Initial load
+    const interval = setInterval(fetchWeather, 5000); // Poll every 5s
+    return () => clearInterval(interval);
+  }, []);
 
-  const forecastData = [
-    { day: "Tomorrow", temp: "30°C / 24°C", condition: "Sunny", icon: "☀️" },
-    { day: "Thursday", temp: "28°C / 23°C", condition: "Scattered Showers", icon: "🌦️" },
-    { day: "Friday", temp: "27°C / 22°C", condition: "Thunderstorms", icon: "⛈️" },
-    { day: "Saturday", temp: "29°C / 24°C", condition: "Partly Cloudy", icon: "⛅" },
-    { day: "Sunday", temp: "31°C / 25°C", condition: "Sunny", icon: "☀️" },
-  ];
+  const weatherVisual = getWeatherVisual(currentWeatherData.condition);
 
   const agriculturalTips = [
     {
       title: "🚜 Harvesting Alert",
-      text: "Conditions are optimal for harvesting tomorrow. Take advantage of the dry day before rain is expected on Thursday.",
+      text: "Conditions are optimal for harvesting tomorrow. Take advantage of the dry day before rain is expected.",
       type: "success",
     },
     {
       title: "💦 Smart Irrigation",
-      text: "Given the high rain probability (65%) on Friday, consider reducing your scheduled irrigation by 40% starting tomorrow evening to save water.",
+      text: `Given the rain probability (${currentWeatherData.rainProb}%), consider adjusting your scheduled irrigation.`,
       type: "info",
     },
     {
       title: "🧪 Pesticide Application",
-      text: "Wind speeds are currently 14 km/h. Avoid chemical spraying if winds exceed 15 km/h to prevent spray drift.",
+      text: `Wind speeds are currently ${currentWeatherData.wind}. Avoid chemical spraying if winds exceed 15 km/h to prevent spray drift.`,
       type: "warning",
     },
   ];
 
   return (
     <>
-
       <div className="container mt-4 text-start">
         {/* Back Button */}
         <button 
@@ -105,14 +105,14 @@ const [currentWeatherData, setCurrentWeatherData] = useState({
                 <span className="badge bg-white text-success mb-2 fw-semibold">Current Conditions</span>
                 <h1 className="display-3 text-white fw-bold mb-0">{currentWeatherData.temp}°C</h1>
                 <h3 className="card-title text-white opacity-90">{currentWeatherData.condition}</h3>
-                <p className="card-text mb-4">AgroSense Smart Station #1 • Updated 5 mins ago • {weatherVisual.label}</p>
+                <p className="card-text mb-4">AgroSense Smart Station #1 • Live Telemetry • {weatherVisual.label}</p>
 
                 <hr className="bg-white opacity-25" />
 
                 <div className="row text-center mt-3">
                   <div className="col-4">
                     <div className="small opacity-75">Humidity</div>
-                    <div className="fs-5 fw-bold">{currentWeatherData.humidity}</div>
+                    <div className="fs-5 fw-bold">{currentWeatherData.humidity}%</div>
                   </div>
                   <div className="col-4">
                     <div className="small opacity-75">Wind</div>
@@ -120,7 +120,7 @@ const [currentWeatherData, setCurrentWeatherData] = useState({
                   </div>
                   <div className="col-4">
                     <div className="small opacity-75">Rain Prob.</div>
-                    <div className="fs-5 fw-bold">{currentWeatherData.rainProb}</div>
+                    <div className="fs-5 fw-bold">{currentWeatherData.rainProb}%</div>
                   </div>
                 </div>
               </div>
@@ -135,9 +135,9 @@ const [currentWeatherData, setCurrentWeatherData] = useState({
                 <div className="col-sm-6">
                   <div className="p-3 border rounded bg-light">
                     <div className="text-muted small">Soil Moisture (Average)</div>
-                    <div className="fs-4 fw-bold text-dark mt-1">{currentWeatherData.soilMoisture}</div>
+                    <div className="fs-4 fw-bold text-dark mt-1">{currentWeatherData.soilMoisture}%</div>
                     <div className="progress mt-2" style={{ height: "6px" }}>
-                      <div className="progress-bar bg-success" style={{ width: "42%" }}></div>
+                      <div className="progress-bar bg-success" style={{ width: `${currentWeatherData.soilMoisture}%` }}></div>
                     </div>
                   </div>
                 </div>
@@ -146,14 +146,14 @@ const [currentWeatherData, setCurrentWeatherData] = useState({
                     <div className="text-muted small">UV Exposure Index</div>
                     <div className="fs-4 fw-bold text-dark mt-1">{currentWeatherData.uvIndex}</div>
                     <div className="progress mt-2" style={{ height: "6px" }}>
-                      <div className="progress-bar bg-warning" style={{ width: "50%" }}></div>
+                      <div className="progress-bar bg-warning" style={{ width: `${(currentWeatherData.uvIndex / 11) * 100}%` }}></div>
                     </div>
                   </div>
                 </div>
                 <div className="col-12">
                   <div className="p-3 border rounded bg-light">
                     <div className="text-muted small">Evapotranspiration Rate</div>
-                    <div className="fs-5 fw-semibold text-dark mt-1">4.2 mm/day (Normal)</div>
+                    <div className="fs-5 fw-semibold text-dark mt-1">{currentWeatherData.evapotranspiration} mm/day (Normal)</div>
                     <p className="small text-muted mt-1 mb-0">Indicates the rate at which water is lost from soil and plants.</p>
                   </div>
                 </div>
@@ -165,18 +165,22 @@ const [currentWeatherData, setCurrentWeatherData] = useState({
         {/* 5-Day Forecast */}
         <div className="card shadow border-0 p-4 mb-4">
           <h4 className="card-title text-success mb-4 fw-bold">📅 5-Day Agricultural Forecast</h4>
-          <div className="row text-center g-2">
-            {forecastData.map((f, i) => (
-              <div key={i} className="col">
-                <div className="p-3 border rounded bg-light h-100 d-flex flex-column justify-content-between align-items-center">
-                  <div className="fw-semibold text-muted small">{f.day}</div>
-                  <div className="fs-2 my-2">{f.icon}</div>
-                  <div className="fw-bold text-dark">{f.temp}</div>
-                  <div className="small text-muted mt-1">{f.condition}</div>
+          {forecastData.length > 0 ? (
+            <div className="row text-center g-2">
+              {forecastData.map((f, i) => (
+                <div key={i} className="col">
+                  <div className="p-3 border rounded bg-light h-100 d-flex flex-column justify-content-between align-items-center">
+                    <div className="fw-semibold text-muted small">{f.day}</div>
+                    <div className="fs-2 my-2">{f.icon}</div>
+                    <div className="fw-bold text-dark">{f.temp}</div>
+                    <div className="small text-muted mt-1">{f.condition}</div>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center text-muted p-3">Loading forecast...</div>
+          )}
         </div>
 
         {/* Agricultural Recommendations */}

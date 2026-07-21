@@ -8,6 +8,37 @@ let microsoftProvider = null;
 let isFirebaseConfigured = false;
 let currentUser = null;
 const STORAGE_KEY = "agrosense_current_user";
+const REGISTRY_KEY = "agrosense_registered_users";
+
+const loadRegisteredUsers = () => {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(REGISTRY_KEY);
+    if (!raw) {
+      // Prepopulate default user
+      const defaultUsers = [
+        { email: "farmer@gmail.com", name: "Farmer", password: "password" }
+      ];
+      window.localStorage.setItem(REGISTRY_KEY, JSON.stringify(defaultUsers));
+      return defaultUsers;
+    }
+    return JSON.parse(raw);
+  } catch (error) {
+    console.warn("Unable to load registered users from storage", error);
+    return [];
+  }
+};
+
+const saveRegisteredUser = (userEntry) => {
+  if (typeof window === "undefined") return;
+  try {
+    const users = loadRegisteredUsers();
+    users.push(userEntry);
+    window.localStorage.setItem(REGISTRY_KEY, JSON.stringify(users));
+  } catch (error) {
+    console.warn("Unable to save registered user to storage", error);
+  }
+};
 
 const loadCurrentUser = () => {
   if (typeof window === "undefined") return null;
@@ -69,6 +100,11 @@ const createUserProfile = ({ name, email, providerId = "email" }) => {
     primaryCrops: ["Wheat", "Tomatoes", "Apples"],
     provider: providerId,
     providerLabel,
+    notificationSettings: {
+      emailAlerts: true,
+      smsAlerts: true,
+      criticalOnly: false,
+    },
   };
 };
 
@@ -105,7 +141,18 @@ export async function signInWithEmail(email, password) {
     return { success: false, error: "Email and password are required." };
   }
 
-  const user = createUserProfile({ name: email.split("@")[0], email, providerId: "email" });
+  const users = loadRegisteredUsers();
+  const registeredUser = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+
+  if (!registeredUser) {
+    return { success: false, error: "User not found. Please sign up first." };
+  }
+
+  if (registeredUser.password !== password) {
+    return { success: false, error: "Incorrect password. Please try again." };
+  }
+
+  const user = createUserProfile({ name: registeredUser.name, email: registeredUser.email, providerId: "email" });
   saveCurrentUser(user);
   return { success: true, error: null, user };
 }
@@ -118,8 +165,17 @@ export async function signUpWithEmail(name, email, password) {
     return { success: false, error: "Name, email, and password are required." };
   }
 
+  const users = loadRegisteredUsers();
+  const existingUser = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+
+  if (existingUser) {
+    return { success: false, error: "An account with this email already exists." };
+  }
+
+  const newEntry = { name, email, password };
+  saveRegisteredUser(newEntry);
+
   const user = createUserProfile({ name, email, providerId: "email" });
-  saveCurrentUser(user);
   return { success: true, error: null, user };
 }
 

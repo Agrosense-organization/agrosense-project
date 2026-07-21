@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signUpWithEmail } from "../firebase";
 
@@ -24,7 +24,7 @@ function Signup() {
     setLoading(false);
 
     if (result.success) {
-      navigate("/dashboard", { replace: true });
+      navigate("/", { replace: true, state: { successMessage: "Sign up successful! Please sign in to continue." } });
       return;
     }
 

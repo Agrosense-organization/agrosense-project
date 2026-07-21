@@ -1,94 +1,44 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
+import { getRecommendations } from "../services/api";
 
 function Recommendations() {
   const navigate = useNavigate();
-
-  const [cropRecommendations, setCropRecommendations] = useState([
-
-    {
-      id: 1,
-      crop: "🌾 Wheat",
-      suitability: "Highly Suitable (94%)",
-      reason: "Current weather temperature (29°C) and neutral soil pH (6.5) are ideal for early-stage Wheat growth.",
-      action: "Prepare soil for the next sowing cycle.",
-    },
-    {
-      id: 2,
-      crop: "🍅 Tomatoes",
-      suitability: "Suitable (88%)",
-      reason: "High soil moisture (58%) in the South Greenhouse meets Tomato water retention requirements perfectly.",
-      action: "Monitor for early signs of leaf blight due to high humidity.",
-    },
-    {
-      id: 3,
-      crop: "🌽 Maize",
-      suitability: "Moderate (72%)",
-      reason: "Maize can grow, but soil nitrogen levels in East Orchard must be amended before planting.",
-      action: "Apply nitrogen-based compost to achieve 15% growth efficiency increase.",
-    },
-  ]);
-
- const [maintenanceRecommendations, setMaintenanceRecommendations] = useState([
-    {
-      category: "💦 Irrigation",
-      title: "Activate Orchard Drip Grid",
-      priority: "High",
-      details: "Soil moisture in Node SN-03 is critically low (28%). Initiate a 45-minute drip irrigation cycle.",
-      timestamp: "Immediate Action Required",
-    },
-    {
-      category: "🧪 Fertilization",
-      title: "Nitrogen Boost (SN-03)",
-      priority: "Medium",
-      details: "Apply Nitrogen fertilizer (45 mg/kg target) to North Field and East Orchard to optimize soil quality.",
-      timestamp: "Schedule within 48 hours",
-    },
-    {
-      category: "🛡️ Crop Protection",
-      title: "Pesticide Spraying Window",
-      priority: "Low",
-      details: "Wind speeds will fall below 10 km/h tomorrow between 6:00 AM and 9:00 AM, providing the perfect spraying window.",
-      timestamp: "Tomorrow Morning",
-    },
-  ]);
-
-  const [aiStatus, setAiStatus] = useState("AI Agronomist Online");
+  const [cropRecommendations, setCropRecommendations] = useState([]);
+  const [maintenanceRecommendations, setMaintenanceRecommendations] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-  const interval = setInterval(() => {
+    const fetchRecommendations = async () => {
+      try {
+        const data = await getRecommendations();
+        setCropRecommendations(data.crops || []);
+        setMaintenanceRecommendations(data.maintenance || []);
+        setLoading(false);
+      } catch (err) {
+        console.error("Failed to load recommendations:", err);
+        setLoading(false);
+      }
+    };
+    
+    fetchRecommendations();
+  }, []);
 
-    setAiStatus(Math.random() > 0.1 ? "AI Agronomist Online" : "Analyzing...");
-
-    setCropRecommendations(prev =>
-      prev.map(crop => ({
-        ...crop,
-        suitability:
-          Math.floor(Math.random() * 25) + 70 + "%"
-      }))
-    );
-
-    setMaintenanceRecommendations(prev =>
-      prev.map(item => ({
-        ...item,
-        priority: ["High", "Medium", "Low"][
-          Math.floor(Math.random() * 3)
-        ]
-      }))
-    );
-
-  }, 5000);
-
-  return () => clearInterval(interval);
-}, []);
+  const getPriorityBadge = (priority) => {
+    switch (priority) {
+      case "High": return "bg-danger";
+      case "Medium": return "bg-warning text-dark";
+      case "Low": return "bg-info text-dark";
+      default: return "bg-secondary";
+    }
+  };
 
   return (
     <>
-
       <div className="container mt-4 text-start">
         {/* Back Button */}
-        <button
+        <button 
           className="btn btn-success mb-4 d-inline-flex align-items-center gap-2 shadow-sm"
           onClick={() => navigate("/dashboard")}
         >
@@ -97,65 +47,82 @@ function Recommendations() {
         </button>
 
         <div className="d-flex justify-content-between align-items-center mb-4">
-          <h2 className="text-success fw-bold m-0">💡 Crop & Field Recommendations</h2>
-          <span className="badge bg-success p-2">AI Agronomist Online</span>
+          <h2 className="text-success fw-bold m-0">🤖 AI Prescription & Actions</h2>
+          <span className="badge bg-success p-2">Analyzed Just Now</span>
         </div>
 
-        {/* Section 1: Crop Suitability */}
-        <div className="card shadow border-0 p-4 mb-4">
-          <h4 className="card-title text-success mb-4 fw-bold">🎯 Crop Suitability Analysis</h4>
+        {loading ? (
+          <div className="text-center text-muted p-5">Generating AI Prescriptions...</div>
+        ) : (
           <div className="row">
-            {cropRecommendations.map((rec) => (
-              <div key={rec.id} className="col-md-4 mb-3">
-                <div className="card h-100 border-0 bg-light p-3">
-                  <div className="d-flex justify-content-between align-items-center mb-2">
-                    <h5 className="fw-bold m-0">{rec.crop}</h5>
-                    <span className="badge bg-success-subtle text-success">{rec.suitability}</span>
-                  </div>
-                  <p className="text-secondary small mb-3">{rec.reason}</p>
-                  <div className="mt-auto">
-                    <div className="small fw-semibold text-success">Recommended Action:</div>
-                    <div className="small text-muted">{rec.action}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+            {/* Left Column: Crop Suitability */}
+            <div className="col-lg-6 mb-4">
+              <div className="card shadow border-0 p-4 h-100">
+                <h4 className="card-title text-success mb-4 fw-bold">🌱 Crop Suitability Engine</h4>
+                <p className="text-muted small mb-4">
+                  Based on live soil NPK, pH, and 5-day weather forecast, here are the optimal crops for your current field conditions.
+                </p>
 
-        {/* Section 2: Farm Actions & Maintenance */}
-        <div className="card shadow border-0 p-4 mb-4">
-          <h4 className="card-title text-success mb-4 fw-bold">🚜 Pending Field Actions</h4>
-          <div className="list-group list-group-flush">
-            {maintenanceRecommendations.map((item, index) => (
-              <div key={index} className="list-group-item px-0 py-3 border-bottom">
-                <div className="row align-items-center">
-                  <div className="col-md-2 mb-2 mb-md-0">
-                    <span className="badge bg-success text-white p-2 w-100">{item.category}</span>
-                  </div>
-                  <div className="col-md-7">
-                    <h5 className="fw-bold text-dark mb-1">{item.title}</h5>
-                    <p className="text-muted small mb-0">{item.details}</p>
-                  </div>
-                  <div className="col-md-3 text-md-end">
-                    <span 
-                      className={`badge p-2 mb-1 d-inline-block ${
-                        item.priority === "High" 
-                          ? "bg-danger text-white" 
-                          : item.priority === "Medium" 
-                          ? "bg-warning text-dark" 
-                          : "bg-info text-dark"
-                      }`}
-                    >
-                      {item.priority} Priority
-                    </span>
-                    <div className="small text-muted font-monospace">{item.timestamp}</div>
-                  </div>
+                <div className="d-flex flex-column gap-3">
+                  {cropRecommendations.map((crop, index) => (
+                    <div key={index} className="p-3 border rounded bg-light border-start border-4 border-success">
+                      <div className="d-flex justify-content-between align-items-start mb-2">
+                        <h5 className="fw-bold m-0">{crop.crop}</h5>
+                        <span className="badge bg-success-subtle text-success border border-success">
+                          {crop.suitability}
+                        </span>
+                      </div>
+                      <p className="text-dark small mb-2">{crop.reason}</p>
+                      <div className="text-success small fw-semibold">
+                        <span className="me-1">✓ Action:</span>
+                        {crop.action}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
+            </div>
+
+            {/* Right Column: Required Maintenance */}
+            <div className="col-lg-6 mb-4">
+              <div className="card shadow border-0 p-4 h-100">
+                <div className="d-flex justify-content-between align-items-center mb-4">
+                  <h4 className="card-title text-success m-0 fw-bold">🔧 Required Maintenance</h4>
+                  <span className="badge bg-danger">{maintenanceRecommendations.length} Actions</span>
+                </div>
+                
+                <p className="text-muted small mb-4">
+                  Prioritized task list generated by the telemetry anomaly detection system.
+                </p>
+
+                <div className="list-group list-group-flush">
+                  {maintenanceRecommendations.map((task, index) => (
+                    <div key={index} className="list-group-item px-0 py-3 border-bottom">
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <span className="text-muted small fw-bold">{task.category}</span>
+                        <span className={`badge ${getPriorityBadge(task.priority)}`}>
+                          {task.priority} Priority
+                        </span>
+                      </div>
+                      <h6 className="fw-bold text-dark">{task.title}</h6>
+                      <p className="text-secondary small mb-2">{task.details}</p>
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="badge bg-light text-dark border">
+                          🕒 {task.timestamp}
+                        </span>
+                        {task.priority === "High" && (
+                          <button className="btn btn-sm btn-outline-danger ms-auto px-3 py-0">
+                            Execute Now
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </>
   );

@@ -1,65 +1,31 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import Sidebar from "../components/Sidebar";
+import { getSensors } from "../services/api";
 
 function SensorData() {
   const navigate = useNavigate();
-
-  // Mock telemetry data from field sensor nodes
-  const [nodes, setNodes] = useState([
-    {
-      id: "SN-01",
-      name: "North Field (Wheat)",
-      status: "Active",
-      soilMoisture: "42%",
-      soilTemp: "22°C",
-      ph: "6.5",
-      npk: { n: "48 mg/kg", p: "18 mg/kg", k: "85 mg/kg" },
-      lastUpdate: "3 mins ago",
-    },
-    {
-      id: "SN-02",
-      name: "South Greenhouse (Tomatoes)",
-      status: "Active",
-      soilMoisture: "58%",
-      soilTemp: "24°C",
-      ph: "6.2",
-      npk: { n: "55 mg/kg", p: "22 mg/kg", k: "90 mg/kg" },
-      lastUpdate: "1 min ago",
-    },
-    {
-      id: "SN-03",
-      name: "East Orchard (Apples)",
-      status: "Attention Required",
-      soilMoisture: "28%", // Too dry
-      soilTemp: "25°C",
-      ph: "5.8", // Slightly low pH
-      npk: { n: "30 mg/kg", p: "12 mg/kg", k: "65 mg/kg" }, // Low Nitrogen
-      lastUpdate: "5 mins ago",
-    },
-  ]);
+  const [nodes, setNodes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-  const interval = setInterval(() => {
-    setNodes((prev) =>
-      prev.map((node) => ({
-        ...node,
-        soilMoisture: `${Math.floor(Math.random() * 31) + 30}%`,
-        soilTemp: `${Math.floor(Math.random() * 8) + 20}°C`,
-        ph: (Math.random() * 1.2 + 5.8).toFixed(1),
-        status: Math.random() > 0.2 ? "Active" : "Attention Required",
-        lastUpdate: "Just now",
-        npk: {
-          n: `${Math.floor(Math.random() * 30) + 30} mg/kg`,
-          p: `${Math.floor(Math.random() * 15) + 10} mg/kg`,
-          k: `${Math.floor(Math.random() * 30) + 60} mg/kg`,
-        },
-      }))
-    );
-  }, 5000);
+    const loadSensors = () => {
+      getSensors()
+        .then((data) => {
+          setNodes(data);
+          setError(null);
+          setLoading(false);
+        })
+        .catch(() => {
+          setError("Unable to load sensor data from backend.");
+          setLoading(false);
+        });
+    };
 
-  return () => clearInterval(interval);
-}, []);
+    loadSensors();
+    const interval = setInterval(loadSensors, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <>
@@ -76,15 +42,25 @@ function SensorData() {
 
         <div className="d-flex justify-content-between align-items-center mb-4">
           <h2 className="text-success fw-bold m-0">🌱 IoT Sensor Node Analytics</h2>
-          <span className="badge bg-success p-2">System Status: Nominal</span>
+          <span className={`badge p-2 ${error ? "bg-danger" : "bg-success"}`}>
+            {error ? "Backend Offline" : "System Status: Nominal"}
+          </span>
         </div>
+
+        {loading && (
+          <div className="alert alert-info">Loading sensor data from backend...</div>
+        )}
+
+        {error && (
+          <div className="alert alert-danger">{error}</div>
+        )}
 
         {/* Telemetry Summary Cards */}
         <div className="row mb-4">
           <div className="col-md-3">
             <div className="card shadow border-0 p-3 bg-light">
               <div className="text-muted small">Total Nodes</div>
-              <div className="fs-3 fw-bold text-success">3 Deployed</div>
+              <div className="fs-3 fw-bold text-success">{nodes.length} Deployed</div>
             </div>
           </div>
           <div className="col-md-3">
@@ -144,20 +120,20 @@ function SensorData() {
                       </span>
                     </td>
                     <td>
-                      <span className={node.soilMoisture === "28%" ? "text-danger fw-bold" : "text-dark fw-semibold"}>
-                        {node.soilMoisture}
+                      <span className={node.soilMoisture < 35 ? "text-danger fw-bold" : "text-dark fw-semibold"}>
+                        {node.soilMoisture}%
                       </span>
-                      {node.soilMoisture === "28%" && <span className="small text-danger ms-1">(Dry)</span>}
+                      {node.soilMoisture < 35 && <span className="small text-danger ms-1">(Dry)</span>}
                     </td>
-                    <td>{node.soilTemp}</td>
+                    <td>{node.soilTemp}°C</td>
                     <td>
                       <span className="badge bg-secondary">{node.ph}</span>
                     </td>
                     <td>
                       <div className="small">
-                        <span className="badge bg-primary-subtle text-primary me-1">N: {node.npk.n}</span>
-                        <span className="badge bg-info-subtle text-info me-1">P: {node.npk.p}</span>
-                        <span className="badge bg-warning-subtle text-warning">K: {node.npk.k}</span>
+                        <span className="badge bg-primary-subtle text-primary me-1">N: {node.nitrogen} mg/kg</span>
+                        <span className="badge bg-info-subtle text-info me-1">P: {node.phosphorus} mg/kg</span>
+                        <span className="badge bg-warning-subtle text-warning">K: {node.potassium} mg/kg</span>
                       </div>
                     </td>
                     <td className="text-muted small">{node.lastUpdate}</td>
